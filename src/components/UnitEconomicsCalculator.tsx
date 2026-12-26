@@ -76,7 +76,7 @@ export function UnitEconomicsCalculator() {
             Shelter Unit Economics Calculator
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-[#5C5952]">
-            Explore how low-cost Gemini vision calls (<span className="font-mono">gemini-2.5-flash-lite</span>)
+            Explore how low-cost Gemini vision calls (<span className="font-mono">gemini-3.5-flash-lite</span>)
             and simple payment fees affect estimated monthly net proceeds. All outputs are
             planning estimates, not guaranteed fundraising results.
           </p>

@@ -10,7 +10,7 @@ const STEPS = [
     number: "01",
     title: "Upload a photo or pick coat traits",
     description:
-      "Share a natural-light photo of a cat or dog for Gemini (gemini-2.5-flash-lite) matching, or tap the local trait buttons whenever you prefer offline scoring.",
+      "Share a natural-light photo of a cat or dog for Gemini (gemini-3.5-flash-lite) matching, or tap the local trait buttons whenever you prefer offline scoring.",
   },
   {
     number: "02",

@@ -237,14 +237,22 @@ export function PetMatcher({
       setResult({
         ...data.analysis,
         source: "gemini",
-        modelLabel: data.model || "gemini-2.5-flash-lite",
+        modelLabel: data.model || "gemini-3.5-flash-lite",
       });
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Photo analysis is unavailable right now. Use local trait matching below.";
-      setNotice(`${message}`);
+      const rawMessage =
+        err instanceof Error ? err.message : "";
+      const lower = rawMessage.toLowerCase();
+      const friendlyFallback =
+        !rawMessage ||
+        lower.includes("404") ||
+        lower.includes("not_found") ||
+        lower.includes("not found") ||
+        lower.includes("models/") ||
+        lower.includes("{")
+          ? "AI photo matching is temporarily unavailable right now. Local matching is now active so you can match by species, coat color, and pattern."
+          : rawMessage;
+      setNotice(friendlyFallback);
       // Automatic fallback to interactive local trait matching
       setMode("local");
       runFallbackMatching();
@@ -279,7 +287,7 @@ export function PetMatcher({
               Match by photo or coat traits
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[#5C5952]">
-              Photo analysis uses Gemini (<span className="font-mono text-sm">gemini-2.5-flash-lite</span>)
+              Photo analysis uses Gemini (<span className="font-mono text-sm">gemini-3.5-flash-lite</span>)
               with an automatic local fallback (Type: 40 pts · Coat Color: 35 pts · Pattern: 25 pts).
             </p>
           </div>
@@ -327,9 +335,9 @@ export function PetMatcher({
         {notice && (
           <div
             role="status"
-            className="mb-6 rounded-lg bg-[#FDF3EE] border border-[#ECCAB9] p-4 flex items-start gap-3 text-sm text-[#7A271A]"
+            className="mb-6 rounded-lg bg-[#F8F0E7] border border-[#E5C9AE] p-4 flex items-start gap-3 text-sm text-[#6E3F16]"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#B46927]" />
             <p>{notice}</p>
           </div>
         )}
@@ -447,13 +455,19 @@ export function PetMatcher({
             ) : (
               /* Interactive local fallback buttons */
               <div className="rounded-xl border border-[#E4E0D8] bg-[#F9F8F6] p-6 space-y-5">
-                <div>
-                  <h3 className="font-serif text-xl font-medium text-[#1C1B18]">
-                    Local trait matcher
-                  </h3>
-                  <p className="mt-1 text-xs text-[#5C5952]">
-                    Instant browser scoring with no API call required: Type 40 pts · Coat Color 35 pts · Pattern 25 pts.
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-serif text-xl font-medium text-[#1C1B18]">
+                      Local trait matcher
+                    </h3>
+                    <p className="mt-1 text-xs text-[#5C5952]">
+                      Instant browser scoring with no API call required: Type 40 pts · Coat Color 35 pts · Pattern 25 pts.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1F4A3E] bg-[#EBF1EF] px-2.5 py-1 rounded-md whitespace-nowrap shrink-0">
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    Local matching active
+                  </span>
                 </div>
 
                 {/* Type selector (40 pts) */}
@@ -545,7 +559,7 @@ export function PetMatcher({
                   Analyzing photo against {animals.length} dataset profiles
                 </p>
                 <p className="mt-2 text-sm text-[#5C5952] max-w-md">
-                  Checking visible species, coat color, and markings with gemini-2.5-flash-lite.
+                  Checking visible species, coat color, and markings with gemini-3.5-flash-lite.
                 </p>
               </div>
             ) : !result ? (
@@ -586,8 +600,8 @@ export function PetMatcher({
                     </h3>
                     <span className="text-xs font-medium text-[#1F4A3E]">
                       {result.source === "gemini"
-                        ? `Source: ${result.modelLabel ?? "gemini-2.5-flash-lite"}`
-                        : "Source: Local fallback matcher"}
+                        ? `Source: ${result.modelLabel ?? "gemini-3.5-flash-lite"}`
+                        : "Local matching active · Instant browser score"}
                     </span>
                   </div>
                   <p className="mt-3 text-sm leading-relaxed text-[#1C1B18]">{result.summary}</p>

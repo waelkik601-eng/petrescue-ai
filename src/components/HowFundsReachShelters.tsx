@@ -10,7 +10,7 @@ export function HowFundsReachShelters() {
       number: "02",
       title: "Low-cost matching & payment routing",
       description:
-        "Donations route through a standard payment processor while lightweight vision calls (gemini-2.5-flash-lite) and the browser fallback keep operating overhead to fractions of a cent per visit.",
+        "Donations route through a standard payment processor while lightweight vision calls (gemini-3.5-flash-lite) and the browser fallback keep operating overhead to fractions of a cent per visit.",
     },
     {
       number: "03",

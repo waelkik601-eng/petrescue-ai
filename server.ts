@@ -126,7 +126,7 @@ async function createServer() {
   app.use(express.json({ limit: "12mb" }));
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, model: "gemini-2.5-flash-lite" });
+    res.json({ ok: true, model: "gemini-3.5-flash-lite" });
   });
 
   app.get("/api/sample-csv", (_req, res) => {
@@ -216,7 +216,7 @@ async function createServer() {
       ].join("\n");
 
       const interaction = await ai.interactions.create({
-        model: "gemini-2.5-flash-lite",
+        model: "gemini-3.5-flash-lite",
         system_instruction:
           "You are a careful visual pet-matching assistant for the PetRescue AI prototype using the PetFinder.my starter dataset. Describe only visible coat and species traits. Never fabricate medical conditions or rescue stories.",
         input: [
@@ -339,7 +339,7 @@ async function createServer() {
         : [];
 
       res.json({
-        model: "gemini-2.5-flash-lite",
+        model: "gemini-3.5-flash-lite",
         remaining: rate.remaining,
         limit: RATE_LIMIT_MAX,
         analysis: {
@@ -362,6 +362,8 @@ async function createServer() {
       const message =
         error instanceof Error ? error.message : "Failed to analyze pet photo.";
       const lowerMsg = message.toLowerCase();
+      console.error("POST /api/match error:", error);
+
       if (
         lowerMsg.includes("api_key_invalid") ||
         lowerMsg.includes("permission_denied") ||
@@ -369,7 +371,7 @@ async function createServer() {
       ) {
         res.status(503).json({
           error:
-            "Gemini API key is unavailable or invalid. Switching to the interactive local trait matcher below.",
+            "AI photo matching is currently unavailable. Local matching is now active so you can keep exploring matches.",
           fallbackRecommended: true,
           remaining: rate.remaining,
           limit: RATE_LIMIT_MAX,
@@ -379,7 +381,7 @@ async function createServer() {
       if (lowerMsg.includes("resource_exhausted") || lowerMsg.includes("429")) {
         res.status(429).json({
           error:
-            "Gemini API is temporarily rate-limited. Use the interactive local trait matcher below right away.",
+            "AI photo matching is temporarily busy. Local matching is now active so you can keep exploring matches right away.",
           fallbackRecommended: true,
           rateLimited: true,
           remaining: rate.remaining,
@@ -387,9 +389,24 @@ async function createServer() {
         });
         return;
       }
-      console.error("POST /api/match error:", error);
+      if (
+        lowerMsg.includes("404") ||
+        lowerMsg.includes("not_found") ||
+        lowerMsg.includes("not found") ||
+        lowerMsg.includes("unsupported")
+      ) {
+        res.status(503).json({
+          error:
+            "AI photo matching is temporarily unavailable right now. Local matching is now active so you can match by species, coat color, and pattern.",
+          fallbackRecommended: true,
+          remaining: rate.remaining,
+          limit: RATE_LIMIT_MAX,
+        });
+        return;
+      }
       res.status(500).json({
-        error: `${message} — you can use the interactive local trait matcher below.`,
+        error:
+          "We couldn't complete photo analysis right now. Local matching is now active so you can match by species, coat color, and pattern.",
         fallbackRecommended: true,
         remaining: rate.remaining,
         limit: RATE_LIMIT_MAX,
