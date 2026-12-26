@@ -4,14 +4,22 @@ import {
   Campaign,
   CertificateRecord,
   DonationTarget,
+  EngagementState,
   ShelterAnimal,
 } from "./types";
 import { SEED_ANIMALS, SEED_CAMPAIGNS } from "./data/seedData";
+import {
+  appendActivity,
+  createEmptyLiveState,
+  loadLiveEngagement,
+  saveLiveEngagement,
+} from "./utils/analytics";
 import { Navbar } from "./components/Navbar";
 import { HeroSection } from "./components/HeroSection";
 import { PetMatcher } from "./components/PetMatcher";
 import { ExploreAnimals } from "./components/ExploreAnimals";
 import { CampaignsSection } from "./components/CampaignsSection";
+import { EngagementAnalytics } from "./components/EngagementAnalytics";
 import { HowFundsReachShelters } from "./components/HowFundsReachShelters";
 import { HowItWorksSection } from "./components/HowItWorksSection";
 import { ShelterPortal } from "./components/ShelterPortal";
@@ -77,6 +85,8 @@ export default function App() {
   const [petSupportTotal, setPetSupportTotal] = useState<number>(loadPetSupportTotal);
   const [modalState, setModalState] = useState<ModalState | null>(null);
   const [donationTarget, setDonationTarget] = useState<DonationTarget | null>(null);
+  const [uploadedPetPhotoUrl, setUploadedPetPhotoUrl] = useState<string | null>(null);
+  const [liveEngagement, setLiveEngagement] = useState<EngagementState>(loadLiveEngagement);
 
   useEffect(() => {
     try {
@@ -95,6 +105,10 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [campaigns, petSupportTotal]);
+
+  useEffect(() => {
+    saveLiveEngagement(liveEngagement);
+  }, [liveEngagement]);
 
   const stateCount = useMemo(() => {
     return new Set(animals.map((a) => a.state)).size;
@@ -125,6 +139,43 @@ export default function App() {
     }
   };
 
+  const trackMatchCompleted = (source: "gemini" | "local", matchCount: number) => {
+    setLiveEngagement((prev) =>
+      appendActivity(
+        {
+          ...prev,
+          match_completed: prev.match_completed + 1,
+        },
+        "match_completed",
+        "Match completed",
+        `${source === "gemini" ? "Gemini" : "Local matcher"} · ${matchCount} results`
+      )
+    );
+  };
+
+  const openAnimalProfile = (
+    animal: ShelterAnimal,
+    matchReason?: string,
+    matchScore?: number
+  ) => {
+    setModalState({ animal, matchReason, matchScore });
+    setLiveEngagement((prev) =>
+      appendActivity(
+        {
+          ...prev,
+          animal_profile_viewed: prev.animal_profile_viewed + 1,
+          animalViews: {
+            ...prev.animalViews,
+            [animal.id]: (prev.animalViews[animal.id] ?? 0) + 1,
+          },
+        },
+        "animal_profile_viewed",
+        `Viewed ${animal.name}`,
+        animal.state
+      )
+    );
+  };
+
   const openSupportAnimal = (animal: ShelterAnimal) => {
     setModalState(null);
     setDonationTarget({
@@ -132,16 +183,67 @@ export default function App() {
       id: animal.id,
       label: animal.name,
       sublabel: `${animal.shelterLabel} · ${animal.waitingLabel}`,
+      photoUrl: animal.photoUrl,
+      objectPosition: animal.objectPosition,
     });
+    setLiveEngagement((prev) =>
+      appendActivity(
+        {
+          ...prev,
+          support_clicked: prev.support_clicked + 1,
+        },
+        "support_clicked",
+        `Support clicked · ${animal.name}`,
+        "Pet profile"
+      )
+    );
   };
 
   const openSupportCampaign = (campaign: Campaign) => {
+    const samplePet =
+      animals.find((a) => a.id === (campaign.id === "camp-food" ? "PF-01" : "PF-17")) ??
+      animals[0];
     setDonationTarget({
       kind: "campaign",
       id: campaign.id,
       label: campaign.title,
       sublabel: `${campaign.category} · Demo data`,
+      photoUrl: samplePet?.photoUrl,
+      objectPosition: samplePet?.objectPosition,
     });
+    setLiveEngagement((prev) =>
+      appendActivity(
+        {
+          ...prev,
+          support_clicked: prev.support_clicked + 1,
+          campaignClicks: {
+            ...prev.campaignClicks,
+            [campaign.id]: (prev.campaignClicks[campaign.id] ?? 0) + 1,
+          },
+        },
+        "support_clicked",
+        `Support clicked · ${campaign.title}`,
+        "Campaign"
+      )
+    );
+  };
+
+  const handleAmountSelected = (amountLabel: string, target: DonationTarget) => {
+    setLiveEngagement((prev) =>
+      appendActivity(
+        {
+          ...prev,
+          donation_amount_selected: prev.donation_amount_selected + 1,
+          amountSelections: {
+            ...prev.amountSelections,
+            [amountLabel]: (prev.amountSelections[amountLabel] ?? 0) + 1,
+          },
+        },
+        "donation_amount_selected",
+        `Selected ${amountLabel}`,
+        target.label
+      )
+    );
   };
 
   const handleCompleteDonation = (record: CertificateRecord, target: DonationTarget) => {
@@ -160,6 +262,64 @@ export default function App() {
     } else {
       setPetSupportTotal((prev) => prev + record.amount);
     }
+
+    setLiveEngagement((prev) => {
+      const next: EngagementState = {
+        ...prev,
+        donation_completed: prev.donation_completed + 1,
+        certificate_generated: prev.certificate_generated + 1,
+        oneTimeCount: prev.oneTimeCount + (record.isMonthly ? 0 : 1),
+        oneTimeAmount: prev.oneTimeAmount + (record.isMonthly ? 0 : record.amount),
+        monthlyCount: prev.monthlyCount + (record.isMonthly ? 1 : 0),
+        monthlyAmount: prev.monthlyAmount + (record.isMonthly ? record.amount : 0),
+        animalSupportCount:
+          target.kind === "pet"
+            ? {
+                ...prev.animalSupportCount,
+                [target.id]: (prev.animalSupportCount[target.id] ?? 0) + 1,
+              }
+            : prev.animalSupportCount,
+        animalSupportAmount:
+          target.kind === "pet"
+            ? {
+                ...prev.animalSupportAmount,
+                [target.id]: (prev.animalSupportAmount[target.id] ?? 0) + record.amount,
+              }
+            : prev.animalSupportAmount,
+        campaignDonations:
+          target.kind === "campaign"
+            ? {
+                ...prev.campaignDonations,
+                [target.id]: (prev.campaignDonations[target.id] ?? 0) + 1,
+              }
+            : prev.campaignDonations,
+      };
+      return appendActivity(
+        appendActivity(
+          next,
+          "donation_completed",
+          `Simulated ${record.isMonthly ? "$5/mo" : `$${record.amount}`} for ${target.label}`,
+          record.id
+        ),
+        "certificate_generated",
+        "Certificate generated",
+        target.label
+      );
+    });
+  };
+
+  const handleCertificateShared = (record: CertificateRecord) => {
+    setLiveEngagement((prev) =>
+      appendActivity(
+        {
+          ...prev,
+          certificate_shared: prev.certificate_shared + 1,
+        },
+        "certificate_shared",
+        "Certificate shared",
+        record.targetLabel
+      )
+    );
   };
 
   const handleApplyRoster = (uploaded: ShelterAnimal[], mode: "replace" | "append") => {
@@ -205,19 +365,21 @@ export default function App() {
               simulatedTotal={simulatedTotal}
               onFindMatch={() => handleNavigate("home", "find-match")}
               onExplore={() => handleNavigate("home", "explore-animals")}
-              onSelectAnimal={(animal) => setModalState({ animal })}
+              onSelectAnimal={(animal) => openAnimalProfile(animal)}
             />
             <PetMatcher
               animals={animals}
               onSelectAnimal={(animal, matchReason, matchScore) =>
-                setModalState({ animal, matchReason, matchScore })
+                openAnimalProfile(animal, matchReason, matchScore)
               }
               onSupportAnimal={openSupportAnimal}
+              onPhotoUploaded={setUploadedPetPhotoUrl}
+              onMatchCompleted={trackMatchCompleted}
             />
             <ExploreAnimals
               animals={animals}
               isCustomRoster={isCustomRoster}
-              onSelectAnimal={(animal) => setModalState({ animal })}
+              onSelectAnimal={(animal) => openAnimalProfile(animal)}
               onSupportAnimal={openSupportAnimal}
               onOpenShelterPortal={() => handleNavigate("shelters")}
             />
@@ -225,6 +387,12 @@ export default function App() {
               campaigns={campaigns}
               animals={animals}
               onOpenCampaignDonate={openSupportCampaign}
+            />
+            <EngagementAnalytics
+              animals={animals}
+              campaigns={campaigns}
+              liveState={liveEngagement}
+              onResetLive={() => setLiveEngagement(createEmptyLiveState())}
             />
             <HowFundsReachShelters />
             <HowItWorksSection
@@ -247,8 +415,11 @@ export default function App() {
 
       <DonationModal
         target={donationTarget}
+        supporterPetPhotoUrl={uploadedPetPhotoUrl}
         onClose={() => setDonationTarget(null)}
+        onAmountSelected={handleAmountSelected}
         onCompleteDonation={handleCompleteDonation}
+        onCertificateShared={handleCertificateShared}
       />
     </div>
   );

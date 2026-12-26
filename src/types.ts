@@ -77,6 +77,8 @@ export interface DonationTarget {
   id: string;
   label: string;
   sublabel: string;
+  photoUrl?: string;
+  objectPosition?: string;
 }
 
 export interface CertificateRecord {
@@ -87,6 +89,51 @@ export interface CertificateRecord {
   amount: number;
   isMonthly: boolean;
   issuedDate: string;
+  supporterPetPhotoUrl?: string | null;
+  shelterPetPhotoUrl?: string;
+  shelterPetObjectPosition?: string;
+  isPetTarget: boolean;
+}
+
+export type EngagementEventType =
+  | "match_completed"
+  | "animal_profile_viewed"
+  | "support_clicked"
+  | "donation_amount_selected"
+  | "donation_completed"
+  | "certificate_generated"
+  | "certificate_shared";
+
+export interface EngagementActivityItem {
+  id: string;
+  type: EngagementEventType;
+  label: string;
+  detail?: string;
+  timestamp: string;
+}
+
+export interface EngagementCounters {
+  match_completed: number;
+  animal_profile_viewed: number;
+  support_clicked: number;
+  donation_amount_selected: number;
+  donation_completed: number;
+  certificate_generated: number;
+  certificate_shared: number;
+  oneTimeCount: number;
+  oneTimeAmount: number;
+  monthlyCount: number;
+  monthlyAmount: number;
+  animalViews: Record<string, number>;
+  animalSupportCount: Record<string, number>;
+  animalSupportAmount: Record<string, number>;
+  campaignClicks: Record<string, number>;
+  campaignDonations: Record<string, number>;
+  amountSelections: Record<string, number>;
+}
+
+export interface EngagementState extends EngagementCounters {
+  recentEvents: EngagementActivityItem[];
 }
 
 export type ActiveView = "home" | "shelters";

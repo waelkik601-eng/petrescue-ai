@@ -19,6 +19,8 @@ interface PetMatcherProps {
   animals: ShelterAnimal[];
   onSelectAnimal: (animal: ShelterAnimal, matchReason?: string, matchScore?: number) => void;
   onSupportAnimal: (animal: ShelterAnimal) => void;
+  onPhotoUploaded?: (dataUrl: string | null) => void;
+  onMatchCompleted?: (source: "gemini" | "local", matchCount: number) => void;
 }
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -83,6 +85,8 @@ export function PetMatcher({
   animals,
   onSelectAnimal,
   onSupportAnimal,
+  onPhotoUploaded,
+  onMatchCompleted,
 }: PetMatcherProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"photo" | "local">("photo");
@@ -128,6 +132,7 @@ export function PetMatcher({
   ) => {
     const localResult = runLocalTraitMatch(animals, type, color, pattern);
     setResult(localResult);
+    onMatchCompleted?.("local", localResult.matches.length);
   };
 
   const handleFile = async (file: File) => {
@@ -150,6 +155,7 @@ export function PetMatcher({
       setImagePayload({ base64: processed.base64, mimeType: processed.mimeType });
       setFileName(file.name);
       setMode("photo");
+      onPhotoUploaded?.(processed.previewUrl);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Could not process image.");
     }
@@ -174,6 +180,7 @@ export function PetMatcher({
     setFileName("");
     setResult(null);
     setNotice(null);
+    onPhotoUploaded?.(null);
   };
 
   const handleAnalyze = async () => {
@@ -239,6 +246,7 @@ export function PetMatcher({
         source: "gemini",
         modelLabel: data.model || "gemini-3.5-flash-lite",
       });
+      onMatchCompleted?.("gemini", Array.isArray(data.analysis?.matches) ? data.analysis.matches.length : 0);
     } catch (err) {
       const rawMessage =
         err instanceof Error ? err.message : "";
