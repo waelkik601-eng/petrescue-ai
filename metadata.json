@@ -1,0 +1,6 @@
+{
+  "name": "PetRescue AI",
+  "description": "Every Pet Deserves a Second Chance. Upload a photo of a cat or dog to find matching shelter animals analyzed by Gemini Vision, explore rescue campaigns, and import shelter rosters via CSV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
